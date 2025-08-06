@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Performance Testing Dashboard with JMeter & Blackbox AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .sidebar {
+      transition: all 0.3s ease;
+    }
+    .progress-bar {
+      transition: width 0.5s ease;
+    }
+    .highlight-box {
+      transition: all 0.2s ease;
+    }
+    .highlight-box:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    .modal {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .modal.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    #url-list {
+      border: 1px dashed #e5e7eb;
+      padding: 0.5rem;
+      border-radius: 0.5rem;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <nav class="bg-indigo-700 text-white p-4 shadow-lg">
+    <div class="container mx-auto flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-8 w-8"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"
+          />
+        </svg>
+        <h1 class="text-2xl font-bold">PerfAI Test Suite</h1>
+      </div>
+      <div>
+        <button
+          id="ai-assistant-btn"
+          class="bg-white text-indigo-700 px-4 py-2 rounded-lg font-medium flex items-center space-x-2 hover:bg-gray-100 transition"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+            />
+          </svg>
+          <span>AI Assistant</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="flex h-screen">
+    <!-- Sidebar -->
+    <div class="sidebar bg-white w-64 border-r border-gray-200 p-4">
+      <div class="mb-8">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Test Configuration</h2>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Test Name</label
+            >
+            <input
+              type="text"
+              id="test-name"
+              class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Target URL(s)</label
+            >
+            <input
+              type="url"
+              id="target-url"
+              class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mb-2"
+              placeholder="https://example.com or upload CSV"
+            />
+            <div class="relative">
+              <input
+                type="file"
+                id="url-csv-upload"
+                accept=".csv"
+                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+              <div
+                class="flex items-center justify-center w-full px-4 py-2 text-sm border border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-5 h-5 mr-2 text-gray-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                  />
+                </svg>
+                <span>Upload CSV with URLs</span>
+              </div>
+            </div>
+            <div class="mt-2 mb-1 flex justify-between items-center text-xs">
+              <button
+                id="download-template"
+                class="text-indigo-600 hover:underline"
+              >
+                Download CSV Template
+              </button>
+              <span class="text-gray-500">Format: URL,PRIORITY</span>
+            </div>
+            <div id="url-list" class="mt-2 text-xs text-gray-500 hidden">
+              <div class="font-medium mb-1">URLs to test:</div>
+              <div id="url-list-content" class="max-h-24 overflow-y-auto"></div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Users</label
+            >
+            <input
+              type="number"
+              id="users"
+              class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+              value="100"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1"
+              >Duration (sec)</label
+            >
+            <input
+              type="number"
+              id="duration"
+              class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+              value="60"
+            />
+          </div>
+          <div class="pt-2">
+            <button
+              id="save-config"
+              class="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition"
+            >
+              Save Configuration
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Database & Reports</h2>
+        <div class="space-y-2 mb-4">
+          <button
+            id="update-db"
+            class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition"
+          >
+            Update Database
+          </button>
+          <button
+            id="show-histograms"
+            class="w-full bg-purple-600 text-white py-2 rounded hover:bg-purple-700 transition"
+          >
+            Show Histograms
+          </button>
+        </div>
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Saved Tests</h2>
+        <div id="saved-tests-list" class="space-y-2">
+          <!-- Will be populated with saved tests -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 overflow-auto">
+      <div class="p-6">
+        <!-- Dashboard Header -->
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-xl font-bold text-gray-800" id="current-test-name">
+              New Performance Test
+            </h2>
+            <p class="text-gray-500" id="target-url-display">
+              No target URL configured
+            </p>
+          </div>
+          <div class="flex space-x-3">
+            <button
+              id="run-test"
+              class="bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 transition flex items-center space-x-2"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              <span>Run Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <div
+            class="highlight-box bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <p class="text-sm text-gray-500">Average Response Time</p>
+            <p class="text-2xl font-bold text-indigo-600" id="avg-response-time">
+              -
+            </p>
+          </div>
+          <div
+            class="highlight-box bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <p class="text-sm text-gray-500">Requests per Second</p>
+            <p class="text-2xl font-bold text-green-600" id="requests-per-sec">
+              -
+            </p>
+          </div>
+          <div
+            class="highlight-box bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <p class="text-sm text-gray-500">Error Rate</p>
+            <p class="text-2xl font-bold text-red-600" id="error-rate">-</p>
+          </div>
+          <div
+            class="highlight-box bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <p class="text-sm text-gray-500">Throughput</p>
+            <p class="text-2xl font-bold text-purple-600" id="throughput">-</p>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div
+          class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6"
+          style="min-height: 300px"
+        >
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <h3 class="font-medium text-gray-700 mb-3">Users Trend Analysis</h3>
+            <div class="h-64" id="users-trend-chart">
+              <img
+                src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/67f28357-6a54-4dca-880d-6ce9a27a6a35.png"
+                alt="Line chart showing active users over time with performance thresholds"
+              />
+            </div>
+          </div>
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <h3 class="font-medium text-gray-700 mb-3">Response vs Transactions</h3>
+            <div class="h-64" id="response-transactions-chart">
+              <img
+                src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/aa73b6bf-fa84-4461-a303-a625c6de5829.png"
+                alt="Scatter plot comparing response times to transaction volume"
+              />
+            </div>
+          </div>
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <h3 class="font-medium text-gray-700 mb-3">Response Times</h3>
+            <div class="h-64" id="response-time-chart">
+              <img
+                src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/2b3d6ffb-ba4a-461e-bb31-6a10f1ae7522.png"
+                alt="Line chart showing response times over time during load test with x-axis showing time elapsed and y-axis showing milliseconds"
+              />
+            </div>
+          </div>
+          <div
+            class="bg-white p-4 rounded-lg shadow border border-gray-100"
+          >
+            <h3 class="font-medium text-gray-700 mb-3">Transactions per Second</h3>
+            <div class="h-64" id="transactions-chart">
+              <img
+                src="https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/5156835f-5f10-4022-8707-5dff58b41104.png"
+                alt="Bar chart displaying transactions per second with different colors representing successful and failed requests"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Test Progress -->
+        <div
+          class="bg-white p-4 rounded-lg shadow border border-gray-100 mb-6 hidden"
+          id="progress-container"
+        >
+          <h3 class="font-medium text-gray-700 mb-3">Test Progress</h3>
+          <div class="space-y-2">
+            <div class="flex justify-between text-sm text-gray-500">
+              <span id="elapsed-time">0s</span>
+              <span id="remaining-time">-</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-lg h-2.5">
+              <div
+                class="progress-bar bg-indigo-600 h-2.5 rounded-lg"
+                style="width: 0%"
+              ></div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500">
+              <span>0%</span>
+              <span id="progress-percent">0%</span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Table -->
+        <div
+          class="bg-white p-4 rounded-lg shadow border border-gray-100"
+        >
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="font-medium text-gray-700">Detailed Results</h3>
+            <div class="flex space-x-2">
+              <div class="flex space-x-2">
+                <button
+                  id="analyze-results"
+                  class="text-sm bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 transition flex items-center space-x-1"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-4 w-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                    />
+                  </svg>
+                  <span>Basic Analysis</span>
+                </button>
+                <button
+                  id="predictive-analysis"
+                  class="text-sm bg-purple-600 text-white px-3 py-1 rounded hover:bg-purple-700 transition flex items-center space-x-1"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-4 w-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01- 2 2H5a2 2 0 01-2-
